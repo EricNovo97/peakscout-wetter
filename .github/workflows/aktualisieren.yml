@@ -1,0 +1,38 @@
+# Rechnet Wetter und Schnee für «Wohin morgen?» neu und schreibt morgen.json. Zeiten in UTC (Schweiz: +1 im Winter, +2 im Sommer).
+# Sicherheit: läuft nur nach Zeitplan, von Hand oder bei Änderungen durch Leute mit Schreibrecht, nie durch fremde Pull Requests.
+# Keine Geheimnisse, keine Zusatzpakete. Der Token darf nur in dieses Repo schreiben.
+name: Wetterdaten aktualisieren
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['wetter.py', '.github/workflows/aktualisieren.yml']
+  schedule:
+    - cron: '17 4,10,14,17,20 * * *'
+
+permissions: {}
+
+concurrency:
+  group: wetter
+  cancel-in-progress: false
+
+jobs:
+  rechnen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # nur um morgen.json zu speichern
+    steps:
+      # Auf einen festen Stand fixiert, damit niemand den Inhalt nachträglich austauschen kann (v7.0.1)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: python3 wetter.py --gebiete https://peakscout.ch/daten/gebiete.json --out morgen.json
+      - name: Ergebnis committen
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add morgen.json gebiete.json
+          git diff --cached --quiet && echo "Keine Änderung" && exit 0
+          git commit -m "Wetterdaten aktualisiert"
+          git pull --rebase
+          git push
