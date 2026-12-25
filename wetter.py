@@ -26,6 +26,7 @@ UTC = dt.timezone.utc
 WERTE = {'sonne': 'sre000h0', 'nass': 'rre150h0', 'boe': 'fu3010h1', 'temp': 'tre200h0'}
 TAGE = 4  # heute und die nächsten drei
 PUNKTE_PRO_GEBIET = 3
+PUNKT_MAX_KM = 25
 UMKREIS_KM = 25
 MIN_STATIONEN = 4
 
@@ -191,6 +192,9 @@ def main():
     lauf, adressen = neuster_lauf()
     alle = punkte()
     punkt = {g['slug']: sorted(alle, key=lambda q: km(g['lat'], g['lon'], q[3], q[4]) + abs(q[2] - mitte(g)) / 60)[:PUNKTE_PRO_GEBIET] for g in gebiete}
+    # Zu weit weg von jedem Prognosepunkt (Österreich): weglassen statt mit fremdem Wetter rechnen
+    gebiete = [g for g in gebiete if all(km(g['lat'], g['lon'], q[3], q[4]) <= PUNKT_MAX_KM for q in punkt[g['slug']])]
+    punkt = {g['slug']: punkt[g['slug']] for g in gebiete}
     ids = {q[0] for liste in punkt.values() for q in liste}
     with ThreadPoolExecutor(4) as pool:
         daten = dict(zip(adressen, pool.map(lambda u: lade_wert(u, ids), adressen.values())))
